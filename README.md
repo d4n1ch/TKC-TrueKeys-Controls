@@ -1,4 +1,4 @@
-# TKC — TrueKeys Controls for Larp
+# TKC — TrueKeys Controls for Larp/VODKA
 
 **Windows x64 · GPL-3.0-only**
 
@@ -10,8 +10,7 @@ Press <kbd>Home</kbd> to browse key bindings, remap an action or adjust mouse se
 
 ## Automatic host detection
 
-For VODKA, extract the ZIP beside vodka.exe and enable native mods in the
-launcher. Press Home in game. Both hosts use the same mods\tkc-controls.dll.
+Both hosts use the same `mods/tkc-controls.dll`.
 
 At startup TKC sets vodka under [options] in truekeys.ini automatically.
 The process vodka.exe (case insensitive) uses truekeys.ini beside the EXE
@@ -31,13 +30,15 @@ Larp keeps its in-game menu. Existing settings work without edits. To override t
 ## Install or update
 
 1. Close the game and download the Windows ZIP ending in `-dropin-windows.zip` from the [latest release](https://github.com/d4n1ch/TKC-TrueKeys-Controls/releases/latest).
-2. Extract it into the folder containing `series-s.cmd` and `series-x.cmd`. Allow it to replace the previous TKC files.
-3. Launch Larp as usual. Focus the game window and press <kbd>Home</kbd> or your custom menu key.
+2. Extract the ZIP into the folder for your host. Replace the previous TKC files if prompted.
+   - **Larp** — Use the folder containing `series-s.cmd` and `series-x.cmd`.
+   - **VODKA** — Use the folder containing `vodka.exe` and enable native mods in the launcher.
+3. Launch the game as usual. Focus the game window and press <kbd>Home</kbd> or your custom menu key.
 
 The archive contains just two files. The DLL includes the TrueKeys runtime and keycap library. Your launchers and existing settings stay in place.
 
 ```text
-Larp/
+Game folder/
 ├── mods/
 │   └── tkc-controls.dll
 └── README-TKC.txt
@@ -72,7 +73,7 @@ The menu leaves gameplay running. Choose a quiet spot before editing.
 Select a binding, press **Enter**, then press the new key or mouse button. TKC saves it immediately. Close the menu to let the change apply. If a prompt is already open, finish it with the previous key. TKC waits for active input hints to clear before reloading. Existing prompts may keep their old label until the game redraws them.
 
 > [!WARNING]
-> Live rebinding of native actions is experimental. A crash was reported when changing Phone to ↑ with a popup open. TKC defers reloads and guards popup reads. The original crash still needs in-game verification. For the safest way to edit `[native]` bindings, close Larp first and edit `bin/truekeys.ini`.
+> Live rebinding of native actions is experimental. A crash was reported when changing Phone to ↑ with a popup open. TKC defers reloads and guards popup reads. The original crash still needs in-game verification. For the safest way to edit `[native]` bindings, close the game first and edit `bin/truekeys.ini` for Larp or `truekeys.ini` for VODKA.
 
 ### Adjust mouse sensitivity
 
@@ -123,30 +124,30 @@ TKC creates missing configuration files on first launch.
 
 Choose **Default**, **Classic** or **Left Handed** in the game. TKC shares one configuration across schemes. Available actions depend on the selected scheme.
 
-- **Disable** — Set **System → TrueKeys on next launch** to **Off** and restart Larp. The TKC menu remains available.
-- **Uninstall** — Close Larp and remove `mods/tkc-controls.dll`. Keep both INI files to retain your settings.
+- **Disable** — Set **System → TrueKeys on next launch** to **Off** and restart the game. The TKC menu remains available.
+- **Uninstall** — Close the game and remove `mods/tkc-controls.dll`. Keep both INI files to retain your settings.
 
 ## Debug logging
 
-Logging is **off by default**, including upgrades with no `debug` entry. To troubleshoot, close Larp and set this line in `tkc.ini` beside the launchers.
+Logging is **off by default**, including upgrades with no `debug` entry. To troubleshoot, close the game and set this line in `tkc.ini` in the game folder.
 
 ```ini
 debug = on
 ```
 
-Restart Larp. TKC replaces `logs/tkc.log` on startup and creates a numbered `logs/truekeys-run<N>.log` when the controls start. These files can contain gameplay key presses. Set `debug = off` and restart to stop logging. Existing logs stay on disk. Larp controls its own `play.log` independently.
+Restart the game. TKC replaces `logs/tkc.log` on startup and creates a numbered `logs/truekeys-run<N>.log` when the controls start. These files can contain gameplay key presses. Set `debug = off` and restart to stop logging. Existing logs stay on disk. Larp controls its own `play.log` independently.
 
 ## Troubleshooting
 
 If **Home** does nothing, check `toggle` in `tkc.ini` and, with debugging enabled, look for `Menu listener ready` in `logs/tkc.log`. If that file is missing, search `logs/play.log` for `tkc-controls`. Check the `TKC menu renderer` log entry to see which renderer was selected.
 
-For a bug report, include the Larp and TKC versions, control scheme, action, assigned key and what the prompt displayed. Save the logs before restarting. Review them before sharing, especially `truekeys-run*.log`, which can include gameplay key presses.
+For a bug report, include your host (Larp or VODKA), its version, the TKC version, control scheme, action, assigned key and what the prompt displayed. Save the logs before restarting. Review them before sharing, especially `truekeys-run*.log`, which can include gameplay key presses.
 
 ## Credits and license
 
 **[FiveNine](https://github.com/FiveNine) created [TrueKeys](https://github.com/FiveNine/truekeys).** TKC is an independent fork based on [TrueKeys v0.4.4](https://github.com/FiveNine/truekeys/tree/v0.4.4). The original project provides native keyboard and mouse input, context bindings, keyboard prompts and trigger pressure.
 
-TKC adds Larp mod loading, the two-pane controls editor, sensitivity sliders, prompt fixes and reload diagnostics. Thanks to Kenney for the input artwork and the DejaVu project for the font outlines.
+TKC adds mod loading for Larp and VODKA, the two-pane controls editor, sensitivity sliders, prompt fixes and reload diagnostics. Thanks to Kenney for the input artwork and the DejaVu project for the font outlines.
 
 [Build instructions](BUILD-TKC.md) · [GPL-3.0-only license](LICENSE) · [Third-party notices](THIRD-PARTY.md)
 

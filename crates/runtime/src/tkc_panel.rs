@@ -1,5 +1,5 @@
 //! One editor and layout for the game's GFx renderer and the startup fallback.
-use crate::config::{key_code, key_name, Config};
+use crate::config::{key_code, key_name, Config, Steering};
 use alloc::{
     format,
     string::{String, ToString},
@@ -7,7 +7,7 @@ use alloc::{
 };
 use truekeys_controls::tkc_overlay as overlay;
 
-pub const PAGES: [&str; 13] = [
+pub const PAGES: [&str; 14] = [
     "MOUSE",
     "ON FOOT",
     "AIMING",
@@ -20,10 +20,36 @@ pub const PAGES: [&str; 13] = [
     "PARACHUTE",
     "MENU AND MAP",
     "CONTEXT",
+    "KEY PRESSURE",
     "SYSTEM",
 ];
 pub const SYSTEM: usize = PAGES.len() - 1;
 pub const RESET_ROW: usize = 2;
+pub const PRESSURE: usize = SYSTEM - 1;
+const PRESSURE_LABELS: [&str; 7] = [
+    "PROGRESSIVE STEERING", "INITIAL STRENGTH", "TIME TO FULL TURN", "RETURN TO CENTER",
+    "MAXIMUM STRENGTH", "STEERING CURVE", "TRIGGER PRESSURE KEY",
+];
+
+struct Range {
+    key: &'static str,
+    value: u16,
+    min: u16,
+    max: u16,
+    step: u16,
+}
+
+fn steering_range(s: Steering, index: usize) -> Option<Range> {
+    let (key, value, min, max, step) = match index {
+        1 => ("steering_initial", s.initial.min(s.maximum), 1, s.maximum, 1),
+        2 => ("steering_rise_ms", s.rise_ms, 25, 1500, 25),
+        3 => ("steering_return_ms", s.return_ms, 0, 500, 10),
+        4 => ("steering_max", s.maximum, s.initial.min(s.maximum), 100, 1),
+        _ => return None,
+    };
+    Some(Range { key, value, min, max, step })
+}
+
 const MOUSE: [(&str, &str); 5] = [
     ("sensitivity", "LOOK"),
     ("aim_sensitivity", "AIM"),
@@ -367,6 +393,8 @@ pub struct Editor {
     pub enabled: bool,
     pub toggle: u16,
     sliders: [u16; 5],
+    steering: Steering,
+    pressure_key: Option<u16>,
     rows: Vec<Row>,
 }
 impl Editor {
@@ -399,6 +427,8 @@ impl Editor {
             enabled,
             toggle,
             sliders,
+            steering: cfg.steering,
+            pressure_key: cfg.pressure_key,
         }
     }
     fn items(&self) -> impl Iterator<Item = &Row> {
@@ -408,6 +438,7 @@ impl Editor {
         match self.page {
             0 => MOUSE.len(),
             SYSTEM => RESET_ROW + 1,
+            PRESSURE => PRESSURE_LABELS.len(),
             _ => self.items().count(),
         }
     }
@@ -437,6 +468,52 @@ impl Editor {
         } as usize;
         self.reveal(count);
     }
+    pub fn pressure_enter(&mut self) -> Result<Option<String>, &'static str> {
+        if self.ini.is_empty() {
+            return Err("TRUEKEYS INI UNAVAILABLE");
+        }
+        let (key, value) = match self.index {
+            0 => ("steering_enabled", if self.steering.enabled { "off" } else { "on" }),
+            5 => ("steering_curve", if self.steering.progressive { "linear" } else { "progressive" }),
+            6 => {
+                self.focus = Focus::Capture;
+                return Ok(None);
+            }
+            _ => {
+                let r = steering_range(self.steering, self.index).ok_or("NO SLIDER")?;
+                self.focus = Focus::Slider(r.value);
+                return Ok(None);
+            }
+        };
+        Ok(Some(set_value(&self.ini, "options", key, value)))
+    }
+
+    pub fn adjust(&mut self, value: u16, right: bool, shift: bool) {
+        let (min, max, step) = if self.page == PRESSURE {
+            let Some(r) = steering_range(self.steering, self.index) else { return };
+            (r.min, r.max, r.step)
+        } else {
+            (5, 1000, 5)
+        };
+        let delta = if shift { step * 5 } else { step };
+        let next = if right { value.saturating_add(delta) } else { value.saturating_sub(delta) };
+        self.focus = Focus::Slider(next.clamp(min, max));
+    }
+
+    fn preview_steering(&self) -> Steering {
+        let mut s = self.steering;
+        if let Focus::Slider(v) = self.focus {
+            match self.index {
+                1 => s.initial = v,
+                2 => s.rise_ms = v,
+                3 => s.return_ms = v,
+                4 => s.maximum = v,
+                _ => {}
+            }
+        }
+        s
+    }
+
     pub fn start_slider(&mut self) -> Result<(), &'static str> {
         if self.ini.is_empty() {
             return Err("TRUEKEYS INI UNAVAILABLE");
@@ -447,6 +524,12 @@ impl Editor {
     pub fn slider_change(&self, value: u16) -> Result<String, &'static str> {
         if self.ini.is_empty() {
             return Err("TRUEKEYS INI UNAVAILABLE");
+        }
+        if self.page == PRESSURE {
+            let r = steering_range(self.steering, self.index).ok_or("NO SLIDER")?;
+            let next = value.clamp(r.min, r.max);
+            if next == r.value { return Ok(self.ini.clone()); }
+            return Ok(set_value(&self.ini, "options", r.key, &next.to_string()));
         }
         if value == self.sliders[self.index] {
             return Ok(self.ini.clone());
@@ -465,6 +548,13 @@ impl Editor {
     pub fn changed(&self, code: u16) -> Result<String, &'static str> {
         if code == self.toggle || code == 27 || (0x7c..=0x87).contains(&code) {
             return Err("RESERVED KEY");
+        }
+        if self.page == PRESSURE {
+            let name = key_name(code);
+            if key_code(&name) != Some(code) {
+                return Err("UNAVAILABLE PRESSURE KEY");
+            }
+            return Ok(set_value(&self.ini, "options", "pressure_key", &name));
         }
         let r = self.items().nth(self.index).ok_or("NO BINDING")?;
         rebind(&self.ini, r, code)
@@ -492,7 +582,7 @@ impl Editor {
         v.rect(0, 0, W, H, NAVY);
         v.rect(0, 0, W, 6, MINT);
         v.text(38, 67, 39, 480, WHITE, "TRUEKEYS");
-        v.text(310, 66, 19, 200, MINT, "TKC / 0.3.6");
+        v.text(310, 66, 19, 200, MINT, "TKC / 0.3.7");
         v.text(751, 63, 20, 365, MINT, runtime);
         let left = self.focus == Focus::Categories;
         let editing = matches!(self.focus, Focus::Slider(_) | Focus::Capture | Focus::Reset { .. });
@@ -500,20 +590,20 @@ impl Editor {
         v.frame(14, 282, left);
         v.frame(308, 838, !left);
         for (i, p) in PAGES.iter().enumerate() {
-            let y = 120 + i as i32 * 45;
+            let y = 119 + i as i32 * 42;
             let on = i == self.page;
             if on {
-                v.rect(26, y, 258, 40, if left { 0x203D40 } else { 0x23303D });
-                v.rect(26, y, 4, 40, if left { MINT } else { STATUS });
+                v.rect(26, y, 258, 38, if left { 0x203D40 } else { 0x23303D });
+                v.rect(26, y, 4, 38, if left { MINT } else { STATUS });
             }
             let colour = if !on { STATUS } else if left { MINT } else { WHITE };
-            v.text(42, y + 28, 20, 230, colour, p);
+            v.text(42, y + 27, 20, 230, colour, p);
         }
         let count = self.count();
         v.text(342, 154, 29, 530, WHITE, PAGES[self.page]);
         let counter = if left {
             let unit = match (self.page, count) {
-                (0 | SYSTEM, _) => "SETTINGS",
+                (0 | PRESSURE | SYSTEM, _) => "SETTINGS",
                 (_, 1) => "BINDING",
                 _ => "BINDINGS",
             };
@@ -549,6 +639,24 @@ impl Editor {
                 v.rect(358, y + 58, x, 5, if sel { accent } else { 0x469F91 });
                 v.rect(353 + x, y + 51, 11, 19, if sel { accent } else { WHITE });
                 (MOUSE[i].1.to_string(), format!("{level}%"))
+            } else if self.page == PRESSURE {
+                let s = self.preview_steering();
+                let value = if let Some(r) = steering_range(s, i) {
+                    let unit = if matches!(i, 2 | 3) { " MS" } else { "%" };
+                    let pos = 202 * i32::from(r.value) / i32::from(r.max);
+                    v.rect(694, y + 24, 202, 5, FRAME);
+                    v.rect(694, y + 24, pos, 5, if sel { accent } else { 0x469F91 });
+                    v.rect(690 + pos, y + 18, 9, 17, if sel { accent } else { WHITE });
+                    format!("{}{unit}", r.value)
+                } else {
+                    match i {
+                        0 => if s.enabled { "ON" } else { "OFF" }.into(),
+                        5 => if s.progressive { "PROGRESSIVE" } else { "LINEAR" }.into(),
+                        _ => self.pressure_key.map(|k| key_name(k).to_ascii_uppercase())
+                            .unwrap_or_else(|| "OFF".into()),
+                    }
+                };
+                (PRESSURE_LABELS[i].into(), value)
             } else if self.page == SYSTEM {
                 if i == RESET_ROW {
                     ("RESET TO DEFAULTS".into(), "REVIEW".into())
@@ -581,7 +689,8 @@ impl Editor {
                 (title.into(), key_name(row.code).to_ascii_uppercase())
             };
             let waiting = self.focus == Focus::Capture && sel;
-            v.text(358, y + 34, 22, 540, colour, &label.0);
+            let width = if self.page == PRESSURE && (1..=4).contains(&i) { 315 } else { 540 };
+            v.text(358, y + 34, 22, width, colour, &label.0);
             v.text(
                 936,
                 y + 34,
@@ -602,6 +711,18 @@ impl Editor {
                 else { "SENSITIVITY RANGE    5% - 1000%" },
             );
         }
+        if self.page == PRESSURE {
+            let s = self.preview_steering();
+            v.text(345, 614, 18, 740, STATUS, "STEERING INPUT BY HOLD TIME");
+            for (i, ms) in [50, 150, 350].into_iter().enumerate() {
+                let x = 342 + 260 * i as i32;
+                let pct = (s.strength(ms) * 100.0 + 0.5) as i32;
+                v.rect(x, 631, 242, 54, 0x19242E);
+                v.text(x + 13, 665, 19, 110, STATUS, &format!("{ms} MS"));
+                v.text(x + 151, 665, 22, 86, accent, &format!("{pct}%"));
+                v.rect(x, 684, 242 * pct / 100, 4, accent);
+            }
+        }
         if let Focus::Reset { confirm } = self.focus {
             v.rect(326, 370, 801, 314, 0x19242E);
             v.text(355, 413, 23, 740, GOLD, "RESET ALL TRUEKEYS CONTROLS");
@@ -620,12 +741,16 @@ impl Editor {
         let message = match self.focus {
             Focus::Reset { confirm: false } => "RIGHT TO SELECT RESET",
             Focus::Reset { confirm: true } => "ENTER TO RESTORE DEFAULTS",
+            Focus::Capture if self.page == PRESSURE => "PRESS A NEW TRIGGER PRESSURE KEY",
             Focus::Capture if self.page == SYSTEM => "PRESS A NEW MENU KEY",
             Focus::Capture => "PRESS A KEY OR MOUSE BUTTON",
+            Focus::Slider(_) if self.page == PRESSURE => "ADJUST STEERING / SHIFT FOR LARGER STEPS",
             Focus::Slider(_) => "ADJUSTING SENSITIVITY",
             _ if !self.status.is_empty() => &self.status,
             Focus::Categories => "CHOOSE A CATEGORY",
             Focus::Settings if self.page == 0 => "SELECT A SLIDER",
+            Focus::Settings if self.page == PRESSURE && self.index == 6 => "TAP TO TOGGLE THE METER OR HOLD TO ADJUST",
+            Focus::Settings if self.page == PRESSURE => "CARS / MOTORBIKES / BICYCLES",
             Focus::Settings if self.page == SYSTEM => "SELECT A SETTING",
             Focus::Settings => "SELECT A BINDING",
         };
@@ -640,7 +765,7 @@ impl Editor {
                 if scroll.is_some() { ("PGUP / PGDN", "PAGE") } else { ("ESC", "BACK") },
             ],
             Focus::Slider(_) => [
-                ("LEFT / RIGHT", "ADJUST"), ("SHIFT", "25%"), ("ENTER", "SAVE"), ("ESC", "CANCEL"),
+                ("LEFT / RIGHT", "ADJUST"), ("SHIFT", if self.page == PRESSURE { "5X STEP" } else { "25%" }), ("ENTER", "SAVE"), ("ESC", "CANCEL"),
             ],
             Focus::Reset { .. } => [
                 ("LEFT / RIGHT", "SELECT"), ("ENTER", "CHOOSE"), ("ESC", "CANCEL"), ("", ""),
@@ -822,6 +947,10 @@ mod tests {
         e.focus = Focus::Settings;
         e.shift(e.count() as i32);
         preview(&e, "Bottom");
+        e.section((PRESSURE - e.page) as i32);
+        e.focus = Focus::Settings;
+        e.index = 2;
+        preview(&e, "Settings");
         e.section((SYSTEM - e.page) as i32);
         e.shift(RESET_ROW as i32);
         e.focus = Focus::Reset { confirm: false };
@@ -830,6 +959,25 @@ mod tests {
         preview(&e, "Settings");
     }
 
+    #[test]
+    fn pressure_preview_tracks_unsaved_edits_and_bounds() {
+        let mut e = Editor::new(DEFAULT.into(), true, 36);
+        e.page = PRESSURE;
+        e.index = 2;
+        e.focus = Focus::Settings;
+        assert_eq!(e.pressure_enter(), Ok(None));
+        e.adjust(350, false, false);
+        assert_eq!(e.preview_steering().rise_ms, 325);
+        assert_eq!(e.steering.rise_ms, 350);
+        e.adjust(25, false, true);
+        assert_eq!(e.focus, Focus::Slider(25));
+        e.index = 4;
+        e.adjust(10, false, true);
+        assert_eq!(e.focus, Focus::Slider(10));
+        e.index = 6;
+        assert!(e.changed(36).is_err());
+        assert_eq!(e.changed(0xA4).unwrap(), DEFAULT);
+    }
     #[test]
     fn sliders_preserve_comments_and_use_both_spacing_styles() {
         let mut e = Editor::new(

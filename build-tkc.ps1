@@ -14,8 +14,8 @@ try {
         cargo test --offline --locked --target x86_64-pc-windows-msvc -p truekeys-host -p truekeys-controls -p truekeys-runtime --features tkc-standalone
         if ($LASTEXITCODE) {throw 'Tests failed'}
     }
-    $dir=Join-Path $PSScriptRoot 'target\TKC-0.3.6-DropIn'
-    $zip=Join-Path $PSScriptRoot 'target\tkc-controls-0.3.6-dropin-windows.zip'
+    $dir=Join-Path $PSScriptRoot 'target\TKC-0.3.7-DropIn'
+    $zip=Join-Path $PSScriptRoot 'target\tkc-controls-0.3.7-dropin-windows.zip'
     $dll='target\x86_64-pc-windows-msvc\release\truekeys_runtime.dll'
     New-Item -ItemType Directory -Force -Path "$dir\mods" | Out-Null
     Copy-Item -LiteralPath $dll -Destination "$dir\mods\tkc-controls.dll"

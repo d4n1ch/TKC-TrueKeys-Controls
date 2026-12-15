@@ -2,7 +2,7 @@
 use crate::{
     config::{key_code, key_name},
     tkc_fallback::Fallback,
-    tkc_panel::{set_value, Editor, Focus, RESET_ROW, SYSTEM, VISIBLE},
+    tkc_panel::{set_value, Editor, Focus, PRESSURE, RESET_ROW, SYSTEM, VISIBLE},
     tkc_standalone::Sleep,
     tkc_title as title,
 };
@@ -215,9 +215,7 @@ impl Settings {
             }
             Focus::Slider(value) => match k {
                 LEFT | RIGHT => {
-                    let step = if shift { 25 } else { 5 };
-                    let delta = if k == LEFT { -step } else { step };
-                    e.focus = Focus::Slider((i32::from(value) + delta).clamp(5, 1000) as u16);
+                    e.adjust(value, k == RIGHT, shift);
                     return Ok(());
                 }
                 ESC => {
@@ -236,6 +234,10 @@ impl Settings {
                 }
                 _ => return Ok(()),
             },
+            Focus::Settings if k == ENTER && e.page == PRESSURE => {
+                let Some(next) = e.pressure_enter()? else { return Ok(()) };
+                next
+            }
             Focus::Categories | Focus::Settings => {
                 match (e.focus, k) {
                     (_, 9) => e.section(if shift { -1 } else { 1 }),
@@ -609,6 +611,7 @@ mod tests {
         }
         assert!(!overlay::open());
         phone_up_during_popup(&mut settings);
+        key_pressure_settings(&mut settings);
         fs::write(dir.join("truekeys.ini"), DEFAULT).unwrap();
         let mut e = settings.open();
         assert_eq!(e.focus, Focus::Categories);
@@ -758,6 +761,46 @@ mod tests {
             assert_eq!(fs::read_to_string(&backup).unwrap(), before);
         }
         assert_eq!(read(&settings.root).unwrap(), prefs);
+    }
+
+    fn key_pressure_settings(settings: &mut Settings) {
+        use crate::config::Config;
+        // A 0.3.6 configuration has no steering entries.
+        let previous = read(&settings.ini).unwrap();
+        let legacy = previous.lines().filter(|l| !l.starts_with("steering_"))
+            .collect::<Vec<_>>().join("\r\n");
+        save(&settings.ini, &previous, &legacy).unwrap();
+        let mut e = settings.open();
+        for key in [UP, UP, RIGHT, DOWN, ENTER, RIGHT] {
+            settings.input(&mut e, key, false).unwrap();
+        }
+        assert_eq!((e.page, e.focus), (PRESSURE, Focus::Slider(11)));
+        settings.input(&mut e, ESC, false).unwrap();
+        assert_eq!(read(&settings.ini).unwrap(), legacy);
+        for (index, arrow) in [(1, RIGHT), (2, RIGHT), (3, LEFT), (4, LEFT)] {
+            e.index = index;
+            settings.input(&mut e, ENTER, false).unwrap();
+            settings.input(&mut e, arrow, true).unwrap();
+            settings.input(&mut e, ENTER, false).unwrap();
+        }
+        for index in [0, 5, 6] {
+            e.index = index;
+            settings.input(&mut e, ENTER, false).unwrap();
+        }
+        assert_eq!(e.focus, Focus::Capture);
+        settings.input(&mut e, 0xA5, false).unwrap();
+        assert_eq!(e.focus, Focus::Settings);
+        let saved = settings.open().ini;
+        let (cfg, notes) = Config::parse(&saved);
+        assert!(notes.is_empty(), "{notes:?}");
+        assert_eq!(cfg.steering, crate::config::Steering {
+            enabled: false, initial: 15, maximum: 95, rise_ms: 475, return_ms: 50, progressive: false,
+        });
+        assert_eq!(cfg.pressure_key, Some(0xA5));
+        assert!(saved.contains("Up = PHONE"));
+        assert!(overlay::pending());
+        overlay::applied(saved);
+        let _ = overlay::take_prompt_config();
     }
 
     fn phone_up_during_popup(settings: &mut Settings) {

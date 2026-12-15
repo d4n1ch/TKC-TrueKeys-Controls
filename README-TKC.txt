@@ -1,4 +1,4 @@
-TKC TrueKeys Controls 0.3.6
+TKC TrueKeys Controls 0.3.7
 Windows x64 / Larp and VODKA native mod
 
 For VODKA, extract the ZIP beside vodka.exe and enable native mods in the
@@ -40,6 +40,17 @@ A scrollbar appears only when there are more than nine rows.
     Page Up / Page Down  Move nine rows in settings
     Enter                Edit the selected row or toggle the startup mode
     Esc                  Cancel an edit, go back or close from categories
+
+Key Pressure
+Progressive steering is on by default for cars, motorbikes and bicycles.
+Steering starts at 10% and reaches 100% in 350 ms. Releasing returns to
+center over 100 ms. Reversing starts a new turn immediately. For gentle
+taps, increase Time to full turn. Turn Progressive steering off to restore
+instant steering. Preview percentages show the input sent by TKC.
+Press Enter to edit, Left / Right to adjust, Shift for five steps and
+Enter to save or Esc to cancel. Close the menu to apply saved changes.
+Trigger pressure key controls the separate meter. Tap Left Alt to toggle
+or hold it and move the mouse up or down. Select the row to rebind it.
 
 Reset to defaults
 Select System, press Right, choose Reset to defaults and press Enter.
@@ -127,4 +138,4 @@ the settings. No changes to Larp controls.ini are required.
 Source and licensing
 Based on FiveNine TrueKeys 0.4.4. TKC standalone changes are distributed under
 GPL-3.0-only. Matching source, tests and build instructions accompany this
-release in tkc-controls-0.3.6-source.zip. The notices and license follow.
+release in tkc-controls-0.3.7-source.zip. The notices and license follow.

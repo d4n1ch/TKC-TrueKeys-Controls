@@ -21,6 +21,7 @@ extern crate truekeys_host as host;
 mod camera;
 #[cfg_attr(test, allow(dead_code))]
 mod config;
+mod steering;
 #[cfg(not(test))]
 mod devtools;
 #[cfg(not(test))]
@@ -379,6 +380,7 @@ mod game {
         map_button: bool,
         map_moved: i32,
         map_dragging: bool,
+        steering: crate::steering::Driver,
         /// The trigger pressure meter (`*level` values, config::LEVEL, and `pressure_actions`): 1 to
         /// begin with; set with the pressure key + the mouse's up / down, kept where it is set.
         throttle: f32,
@@ -826,6 +828,7 @@ mod game {
             self.keys = cfg.keys();
             PRESSURE_ALT.store(matches!(cfg.pressure_key, Some(0x12 | 0xA4 | 0xA5)), Ordering::Relaxed);
             crate::confine::CONFINE.store(cfg.mouse.confine_cursor, Ordering::Relaxed);
+            self.steering.reset();
             self.cfg = cfg;
             self.cfg_stamp = stamp;
             crate::tkc_overlay::desktop().then_some(text)
@@ -1847,6 +1850,7 @@ mod game {
         if state != k.state || (in_vehicle && kind != k.kind) {
             let l = alloc::format!("STATE {state}{}", if in_vehicle { alloc::format!(" (kind {kind})") } else { String::new() });
             k.log.line(&l);
+            k.steering.reset();
             k.state = state;
             k.kind = kind;
             if !k.toggled.is_empty() {
@@ -2388,6 +2392,11 @@ mod game {
                     _ => {}
                 }
             }
+        }
+        // Filter only held driving inputs, before timed pulses and virtual buttons.
+        if desktop {
+            let driving = crate::steering::driving(state, minigame);
+            k.steering.apply(&k.cfg.steering, driving, focus.is_some(), now, &k.names, &mut values);
         }
         for (_, ts) in &k.toggled {
             for t in ts {
@@ -3615,6 +3624,7 @@ mod game {
                 map_button: false,
                 map_moved: 0,
                 map_dragging: false,
+                steering: Default::default(),
                 throttle: 1.0,
                 pressure_held: false,
                 world: false,

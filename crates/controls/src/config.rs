@@ -176,8 +176,36 @@ impl Default for Mouse {
     }
 }
 
+/// TKC land steering. Times are real milliseconds, strengths are percentages.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Steering {
+    pub enabled: bool,
+    pub initial: u16,
+    pub maximum: u16,
+    pub rise_ms: u16,
+    pub return_ms: u16,
+    pub progressive: bool,
+}
+
+impl Default for Steering {
+    fn default() -> Self {
+        Self { enabled: true, initial: 10, maximum: 100, rise_ms: 350, return_ms: 100, progressive: true }
+    }
+}
+
+impl Steering {
+    pub fn strength(&self, elapsed: u64) -> f32 {
+        if !self.enabled { return 1.0; }
+        let t = (elapsed as f32 / self.rise_ms.max(1) as f32).min(1.0);
+        let t = if self.progressive { t * (0.6 + 0.4 * t) } else { t };
+        let start = self.initial.min(self.maximum);
+        (start as f32 + (self.maximum - start) as f32 * t) * 0.01
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Config {
+    pub steering: Steering,
     pub sections: Vec<Section>,
     pub aim_key: Option<u16>,
     pub tap_ms: u64,
@@ -242,7 +270,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { sections: Vec::new(), aim_key: None, tap_ms: 120, wheel_ms: 120, wheel_gap_ms: 130, host_pad_ignored: true, log_reads: false, pressure_key: Some(0xA4), pressure_counts: 500.0, pressure_note: true, vodka: false, pressure_actions: Vec::new(), map_pan_speed: 600.0, map_cursor_speed: 1.0, map_click_slop: 30, write_watch: false, map_drag_invert: false, map_wheel_invert: false, write_actions: Vec::new(), snap_action: None, caller_action: None, watch_action: None, scan_action: None, rebind: Vec::new(), memscan_action: None, rebind_copy: Vec::new(), native_actions: Vec::new(), keybind: Vec::new(), kinds: Vec::new(), mouse: Mouse::default() }
+        Config { steering: Steering::default(), sections: Vec::new(), aim_key: None, tap_ms: 120, wheel_ms: 120, wheel_gap_ms: 130, host_pad_ignored: true, log_reads: false, pressure_key: Some(0xA4), pressure_counts: 500.0, pressure_note: true, vodka: false, pressure_actions: Vec::new(), map_pan_speed: 600.0, map_cursor_speed: 1.0, map_click_slop: 30, write_watch: false, map_drag_invert: false, map_wheel_invert: false, write_actions: Vec::new(), snap_action: None, caller_action: None, watch_action: None, scan_action: None, rebind: Vec::new(), memscan_action: None, rebind_copy: Vec::new(), native_actions: Vec::new(), keybind: Vec::new(), kinds: Vec::new(), mouse: Mouse::default() }
     }
 }
 
@@ -593,7 +621,21 @@ impl Config {
 
     fn option(&mut self, key: &str, value: &str) -> Result<(), String> {
         let ms = || value.parse::<u64>().map_err(|_| alloc::format!("{key}: expected milliseconds"));
+        let bounded = |min: u16, max: u16| {
+            value.parse::<u16>().ok().filter(|v| (min..=max).contains(v))
+                .ok_or_else(|| alloc::format!("{key}: expected {min}-{max}"))
+        };
         match key {
+            "steering_enabled" => self.steering.enabled = match value {
+                "on" => true, "off" => false, _ => return Err("steering_enabled: expected on or off".into()),
+            },
+            "steering_curve" => self.steering.progressive = match value {
+                "progressive" => true, "linear" => false, _ => return Err("steering_curve: expected progressive or linear".into()),
+            },
+            "steering_initial" => self.steering.initial = bounded(1, 100)?,
+            "steering_max" => self.steering.maximum = bounded(1, 100)?,
+            "steering_rise_ms" => self.steering.rise_ms = bounded(25, 1500)?,
+            "steering_return_ms" => self.steering.return_ms = bounded(0, 500)?,
             "aim_key" if value.is_empty() => self.aim_key = None,
             "aim_key" => self.aim_key = Some(key_code(value).ok_or_else(|| alloc::format!("unknown key {value}"))?),
             "tap_ms" => self.tap_ms = ms()?,

@@ -1,4 +1,4 @@
-# TKC 0.3.6 for Windows x64
+# TKC 0.3.7 for Windows x64
 
 The standalone entry point lives in crates/runtime/src/tkc_standalone.rs.
 The Cargo workspace retains the upstream TrueKeys version 0.4.4.
@@ -7,7 +7,7 @@ and the Visual Studio C++ build tools. All assets needed at build time
 are included. The build does not use a game installation.
 
 Run `./build-tkc.ps1` to compile the release DLL, run the tests and
-create target/tkc-controls-0.3.6-dropin-windows.zip. The script extracts
+create target/tkc-controls-0.3.7-dropin-windows.zip. The script extracts
 the actual ZIP into ten disposable directories under target and tests
 each copy of the DLL in a separate process. The test host loads only the
 mod and an optional synthetic data-only PE. The latter delays the final
@@ -21,7 +21,10 @@ panel from the same shapes sent to the in-game renderer. Pages 0 and 6
 show mouse and aircraft. Use `-Mode Settings` or `-Mode Edit` on pages 0
 and 4 to see the right pane focused or editing. Page 4 also accepts
 `-Mode Middle` and `-Mode Bottom` to inspect scrollbar positions.
-Use `./preview.ps1 -Page 12 -Mode Edit` for the reset confirmation.
+Use `./preview.ps1 -Page 12 -Mode Settings` for Key Pressure and page 13
+in Edit mode for the reset confirmation.
+The steering tests exercise remapped turns, reversal, frame timing, release,
+context changes and an upgrade from a configuration without steering values.
 The previews are generated offline from the menu drawing commands.
 The editor tests check reset cancellation, external edits, backup failure,
 the saved backup, both host defaults and repeated resets.

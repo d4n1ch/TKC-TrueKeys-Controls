@@ -1,6 +1,6 @@
 # TKC — TrueKeys Controls for Larp
 
-**Windows x64 · v0.3.6 · GPL-3.0-only**
+**Windows x64 · v0.3.7 · GPL-3.0-only**
 
 TKC brings [FiveNine’s TrueKeys](https://github.com/FiveNine/truekeys) to Larp as a drop-in mod. Press <kbd>Home</kbd> to browse key bindings, remap an action or adjust mouse sensitivity. Supported game prompts show the keys you’ve assigned.
 
@@ -22,7 +22,7 @@ prompted. Restore that keyboard setting when removing TKC.
 
 ## Install or update
 
-1. Close Larp and download `tkc-controls-0.3.6-dropin-windows.zip` from **Releases**.
+1. Close Larp and download `tkc-controls-0.3.7-dropin-windows.zip` from **Releases**.
 2. Extract it into the folder containing `series-s.cmd` and `series-x.cmd`. Allow it to replace the previous TKC files.
 3. Launch Larp as usual. Focus the game window and press <kbd>Home</kbd> or your custom menu key.
 
@@ -73,6 +73,25 @@ Choose **Mouse** and select Look, Aim, Vehicle, Vertical or Radial Wheel. Press 
 ![Mouse settings with Look selected for editing at 105 percent](docs/images/sensitivity.png)
 
 *These images are rendered offline from TKC’s menu drawing commands using default bindings. The slider preview shows an example adjustment.*
+
+### Key Pressure
+
+Open **Key Pressure** to soften steering taps in cars, on motorbikes and on bicycles. The feature follows your steering bindings. Walking, boats, aircraft and minigames keep their original response.
+
+![Key Pressure with time to full turn selected and steering input previews](docs/images/pressure.png)
+
+**Progressive steering** defaults to **On**, including upgrades. A quick 50 ms tap sends about 18% input. Hold for 350 ms to reach 100%. The preview shows the input TKC sends. Vehicle handling can change how far the wheels actually turn. Switch the feature **Off** for instant steering.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| Initial strength | 10% | Input on first press |
+| Time to full turn | 350 ms | Increase for gentler taps |
+| Return to center | 100 ms | Set to 0 for an immediate stop on release |
+| Maximum strength | 100% | Input cap while holding |
+| Steering curve | Progressive | Choose Linear for a constant rate of increase |
+| Trigger pressure key | Left Alt | Tap to toggle the separate pressure meter or hold to adjust it with the mouse |
+
+Press **Enter** to edit a slider, use **← / →** to adjust, then press **Enter** to save or **Esc** to cancel. **Shift** moves five steps. Changing direction starts a fresh turn immediately. Holding both directions centers steering. Close the menu and let active prompts clear to apply changes.
 
 ### Reset to defaults
 

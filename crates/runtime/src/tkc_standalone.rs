@@ -94,7 +94,7 @@ unsafe extern "system" fn boot(module: usize) -> u32 {
     let Some(root) =
         root_len(&path[..len.min(path.len())]).filter(|r| len < path.len() && r + 24 < path.len())
     else {
-        emergency(b"TKC 0.3.6 cannot find root from mods\\tkc-controls.dll\r\n\0");
+        emergency(b"TKC 0.3.7 cannot find root from mods\\tkc-controls.dll\r\n\0");
         return 1;
     };
     let mut name = [0u16; 13];
@@ -103,7 +103,7 @@ unsafe extern "system" fn boot(module: usize) -> u32 {
     }
     let kernel = GetModuleHandleW(name.as_ptr());
     if kernel == 0 || !win::init_desktop(|name| GetProcAddress(kernel, name.as_ptr())) {
-        emergency(b"TKC 0.3.6 cannot initialize Windows services\r\n\0");
+        emergency(b"TKC 0.3.7 cannot initialize Windows services\r\n\0");
         return 2;
     }
     log::set_debug(false);
@@ -122,8 +122,8 @@ unsafe extern "system" fn boot(module: usize) -> u32 {
         path[root + 4] = 92;
         let handle = CreateFileW(path.as_ptr(), 0x40000000, 1 | 4, 0, 2, 0x80, 0);
         let error = GetLastError();
-        if !write(handle, b"TKC 0.3.6 | Windows mod worker started\r\n") {
-            emergency(b"TKC 0.3.6 cannot write logs\\tkc.log. Check folder permissions.\r\n\0");
+        if !write(handle, b"TKC 0.3.7 | Windows mod worker started\r\n") {
+            emergency(b"TKC 0.3.7 cannot write logs\\tkc.log. Check folder permissions.\r\n\0");
         }
         log::use_session(if handle == INVALID {
             GetStdHandle(-12i32 as u32)
@@ -195,7 +195,7 @@ pub unsafe extern "system" fn truekeys_tkc_dll_main(
     if reason == 1 {
         let h = CreateThread(0, 0, boot, module, 0, 0);
         if h == 0 {
-            emergency(b"TKC 0.3.6 failed to create startup thread\r\n\0");
+            emergency(b"TKC 0.3.7 failed to create startup thread\r\n\0");
             return 0;
         }
         CloseHandle(h);

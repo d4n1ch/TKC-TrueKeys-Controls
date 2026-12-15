@@ -1,6 +1,6 @@
 //! The mod worker owns the editor. Only the game thread can touch GFx.
-//! Publish immutable pictures and let the existing pressure-meter movie
-//! display them. The pressure meter resumes when the editor closes.
+//! Both renderers share the input and reload gate. Only the game renderer
+//! publishes a picture for the pressure-meter movie.
 use crate::host::lock::Lock;
 use crate::meter;
 use alloc::{string::String, sync::Arc};
@@ -89,13 +89,22 @@ pub fn set_bound(n: usize) {
     }
 }
 pub fn publish(p: Option<String>) {
-    let on = p.is_some();
+    set_editor(p.is_some(), p);
+}
+
+/// A Windows overlay still owns input and defers reloads. No second editor
+/// should appear in the game's HUD underneath it.
+pub fn publish_window() {
+    set_editor(true, None);
+}
+
+fn set_editor(on: bool, p: Option<String>) {
     let next = p.map(Arc::new);
     *PICTURE.lock() = next;
+    if !on && open() {
+        LAST_CLOSE.store(crate::host::win::now_ms(), Release);
+    }
     if !on {
-        if open() {
-            LAST_CLOSE.store(crate::host::win::now_ms(), Release);
-        }
         FRAME.store(0, Release);
     }
     OPEN.store(on, Release);

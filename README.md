@@ -1,6 +1,6 @@
 # TKC — TrueKeys Controls for Larp
 
-**Windows x64 · v0.3.7 · GPL-3.0-only**
+**Windows x64 · v0.3.8 · GPL-3.0-only**
 
 TrueKeys Controls (TKC) for Larp and VODKA. A standalone keyboard and mouse controls mod featuring in-game key remapping, accurate keyboard prompts, adjustable mouse sensitivity, progressive keyboard steering and trigger pressure controls. Powered by TrueKeys.
 
@@ -22,9 +22,15 @@ Keep VODKA's bindings.ini separate. TrueKeys may disable VODKA keyboard
 input via LARP_MNK_BINDINGS to avoid duplicate controls. Restart once if
 prompted. Restore that keyboard setting when removing TKC.
 
+## Menu display
+
+VODKA now draws the TKC menu in a separate Windows overlay so the pause sidebar cannot cover it. Use **borderless or windowed mode**. TKC centers the panel in the game window even when the internal render resolution is lower. The panel closes if the game loses focus.
+
+Larp keeps its in-game menu. Existing settings work without edits. To override the automatic choice, set `menu_renderer = desktop` or `menu_renderer = game` in `tkc.ini` and restart. For exclusive fullscreen, try `game` if the desktop menu is invisible. The game renderer can appear behind pause overlays. Set `menu_renderer = auto` to restore host detection.
+
 ## Install or update
 
-1. Close Larp and download `tkc-controls-0.3.7-dropin-windows.zip` from **Releases**.
+1. Close Larp and download `tkc-controls-0.3.8-dropin-windows.zip` from **Releases**.
 2. Extract it into the folder containing `series-s.cmd` and `series-x.cmd`. Allow it to replace the previous TKC files.
 3. Launch Larp as usual. Focus the game window and press <kbd>Home</kbd> or your custom menu key.
 
@@ -111,7 +117,7 @@ TKC creates missing configuration files on first launch.
 
 | File | Purpose |
 | --- | --- |
-| `tkc.ini` | Menu key, startup mode and debug logging |
+| `tkc.ini` | Menu key, renderer, startup mode and debug logging |
 | `bin/truekeys.ini` (Larp) or `truekeys.ini` (VODKA) | Bindings, mouse settings and trigger pressure |
 | `logs/tkc.log` | Startup, menu, reload and popup diagnostics |
 
@@ -132,7 +138,7 @@ Restart Larp. TKC replaces `logs/tkc.log` on startup and creates a numbered `log
 
 ## Troubleshooting
 
-If **Home** does nothing, check `toggle` in `tkc.ini` and, with debugging enabled, look for `Menu listener ready` in `logs/tkc.log`. If that file is missing, search `logs/play.log` for `tkc-controls`. Windowed or borderless mode supports a fallback menu while the game renderer is unavailable.
+If **Home** does nothing, check `toggle` in `tkc.ini` and, with debugging enabled, look for `Menu listener ready` in `logs/tkc.log`. If that file is missing, search `logs/play.log` for `tkc-controls`. Check the `TKC menu renderer` log entry to see which renderer was selected.
 
 For a bug report, include the Larp and TKC versions, control scheme, action, assigned key and what the prompt displayed. Save the logs before restarting. Review them before sharing, especially `truekeys-run*.log`, which can include gameplay key presses.
 

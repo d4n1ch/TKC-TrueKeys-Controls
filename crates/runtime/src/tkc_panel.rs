@@ -1,4 +1,4 @@
-//! One editor and layout for the game's GFx renderer and the startup fallback.
+//! Shared editor layout for the game's GFx renderer and the Windows overlay.
 use crate::config::{key_code, key_name, Config, Steering};
 use alloc::{
     format,
@@ -582,7 +582,7 @@ impl Editor {
         v.rect(0, 0, W, H, NAVY);
         v.rect(0, 0, W, 6, MINT);
         v.text(38, 67, 39, 480, WHITE, "TRUEKEYS");
-        v.text(310, 66, 19, 200, MINT, "TKC / 0.3.7");
+        v.text(310, 66, 19, 200, MINT, "TKC / 0.3.8");
         v.text(751, 63, 20, 365, MINT, runtime);
         let left = self.focus == Focus::Categories;
         let editing = matches!(self.focus, Focus::Slider(_) | Focus::Capture | Focus::Reset { .. });

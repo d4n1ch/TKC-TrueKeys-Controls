@@ -1,4 +1,4 @@
-TKC TrueKeys Controls 0.3.7
+TKC TrueKeys Controls 0.3.8
 Windows x64 / Larp and VODKA native mod
 
 For VODKA, extract the ZIP beside vodka.exe and enable native mods in the
@@ -71,8 +71,16 @@ the menu or losing focus also discards an unconfirmed slider adjustment.
 On a binding, press Enter, then press the new keyboard key or mouse button.
 Use a key with a supported keycap. The menu key and Esc are reserved.
 The menu is keyboard-operated. It does not pause the game. Use a safe spot.
-A fallback panel is available in windowed or borderless mode while the
-in-game renderer is unavailable. Focus loss closes the menu.
+Menu display
+VODKA uses a Windows overlay above the game UI in windowed or borderless
+mode. The menu follows the visible window size and closes on focus loss.
+Larp keeps the game renderer with a desktop fallback. Existing INIs work.
+To override, set menu_renderer in tkc.ini and restart.
+    auto                 VODKA desktop overlay, Larp game renderer
+    desktop              Windows overlay for windowed or borderless mode
+    game                 In-game renderer for exclusive fullscreen
+The game renderer may appear behind pause overlays. If a desktop overlay
+is invisible in exclusive fullscreen, switch to borderless or try game.
 
 Bindings save to disk immediately. Close the TKC menu to apply them.
 If a game input popup is active, finish it with the previous key. TKC
@@ -112,7 +120,7 @@ independently.
 Open logs\tkc.log for startup, hotkey, title matching, hook and menu events.
 Look for 'Menu listener ready', 'Matched title', '587 title imports bound',
 'Game UI callback received' and 'Native actions bound'. Press Home to record
-a menu key event. The game draw list and the desktop fallback log separately.
+a menu key event. Look for 'TKC menu renderer' and 'TKC desktop menu visible'.
 For a binding change, look for 'TKC rebind', 'TKC reload deferred',
 'TKC reload applied' and 'TKC prompt cache updated'. A 'TKC popup ERROR'
 entry records a protected read failure. TKC leaves the original game result
@@ -138,4 +146,4 @@ the settings. No changes to Larp controls.ini are required.
 Source and licensing
 Based on FiveNine TrueKeys 0.4.4. TKC standalone changes are distributed under
 GPL-3.0-only. Matching source, tests and build instructions accompany this
-release in tkc-controls-0.3.7-source.zip. The notices and license follow.
+release in tkc-controls-0.3.8-source.zip. The notices and license follow.

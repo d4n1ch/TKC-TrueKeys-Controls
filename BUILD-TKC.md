@@ -1,4 +1,4 @@
-# TKC 0.3.7 for Windows x64
+# TKC 0.3.8 for Windows x64
 
 The standalone entry point lives in crates/runtime/src/tkc_standalone.rs.
 The Cargo workspace retains the upstream TrueKeys version 0.4.4.
@@ -7,7 +7,7 @@ and the Visual Studio C++ build tools. All assets needed at build time
 are included. The build does not use a game installation.
 
 Run `./build-tkc.ps1` to compile the release DLL, run the tests and
-create target/tkc-controls-0.3.7-dropin-windows.zip. The script extracts
+create target/tkc-controls-0.3.8-dropin-windows.zip. The script extracts
 the actual ZIP into ten disposable directories under target and tests
 each copy of the DLL in a separate process. The test host loads only the
 mod and an optional synthetic data-only PE. The latter delays the final
@@ -43,6 +43,13 @@ Windows services and set the INI paths. A second worker matches modules
 and checks imports. The game UI callback starts TrueKeys. Only the game
 thread touches the movie renderer. The separate menu worker reads the
 configured hotkey only when a window of this process has focus.
+
+The VODKA menu uses a non-activating Windows layered popup. The Win32
+test uses an offscreen client to check placement, no activation, topmost
+ordering, resizing and hide/reopen. The editor session test checks that
+VODKA defers reloads without publishing a duplicate GFx menu. For a live
+check, open the ESC sidebar in VODKA at a reduced render scale, press
+Home, then resize and switch applications to check alignment and focus.
 
 The official LarpCity 1.3.1 NVIDIA title image and ABI were the reference.
 The checks cannot prove compatibility with future title or launcher changes.

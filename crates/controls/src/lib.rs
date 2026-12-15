@@ -2568,7 +2568,7 @@ mod game {
                 });
                 if k.meter_ui.showing() { crate::tkc_overlay::presented(host::win::now_ms()); }
             } else {
-                k.meter_ui.update(base, now, k.pressure_held, picture, &mut |l| {
+                k.meter_ui.update(base, now, !overlay && k.pressure_held, picture, &mut |l| {
                     if desktop { host::log::line(format_args!("TKC renderer: {l}")); }
                     lines.push(String::from(l));
                 });

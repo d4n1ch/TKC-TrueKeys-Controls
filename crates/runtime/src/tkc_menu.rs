@@ -96,6 +96,7 @@ pub struct Prefs {
     pub enabled: bool,
     pub debug: bool,
     pub toggle: u16,
+    window_menu: Option<bool>,
 }
 fn valid_toggle(c: u16) -> bool {
     (8..=254).contains(&c)
@@ -116,12 +117,19 @@ impl Prefs {
             enabled: true,
             debug: false,
             toggle: 0x24,
+            window_menu: None,
         };
         for l in text.trim_start_matches('\u{feff}').lines() {
             if let Some((key, value)) = l.split('#').next().unwrap_or("").split_once('=') {
                 let v = value.trim();
                 if key.trim().eq_ignore_ascii_case("toggle") {
                     p.toggle = key_code(v).filter(|c| valid_toggle(*c)).unwrap_or(0x24);
+                } else if key.trim().eq_ignore_ascii_case("menu_renderer") {
+                    p.window_menu = match v.to_ascii_lowercase().as_str() {
+                        "desktop" => Some(true),
+                        "game" => Some(false),
+                        _ => None,
+                    };
                 } else if key.trim().eq_ignore_ascii_case("debug") {
                     p.debug = matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on");
                 } else if key.trim().eq_ignore_ascii_case("enabled") {
@@ -364,6 +372,8 @@ unsafe fn session(
 ) {
     let prefs = settings.prefs;
     let mut fallback = Fallback::default();
+    let mut window_menu = prefs.window_menu.unwrap_or_else(overlay::vodka);
+    log::line(format_args!("TKC menu renderer = {}", if window_menu { "desktop" } else { "game" }));
     let mut editor = None;
     let mut keyboard = Keyboard {
         old: [false; 256],
@@ -396,7 +406,7 @@ unsafe fn session(
         };
         if !focus {
             focus = true;
-            log::line(format_args!("Larp window focused, menu key armed"));
+            log::line(format_args!("Game window focused, menu key armed"));
         }
         let now = win::now_ms();
         let toggle = settings.prefs.toggle;
@@ -457,17 +467,32 @@ unsafe fn session(
             }
             let status = label();
             if dirty || last_status != status {
-                let v = e.view(&status);
-                overlay::publish(Some(v.native()));
-                view = Some(v);
+                view = Some(e.view(&status));
                 last_status = status;
                 dirty = true;
             }
-            if overlay::visible(now) {
-                fallback.hide();
-            } else if now.saturating_sub(opened) > 220 {
-                if let Some(v) = &view {
-                    fallback.draw(window, v, now, dirty);
+            if let Some(v) = &view {
+                if window_menu {
+                    if !overlay::open() {
+                        overlay::publish_window();
+                    }
+                    // VODKA can report successful HUD draws even when the pause
+                    // sidebar covers them. Do not use the GFx heartbeat here.
+                    if !fallback.draw(window, v, now, dirty) {
+                        window_menu = false;
+                        dirty = true;
+                        log::line(format_args!("TKC desktop menu unavailable, using game renderer"));
+                    }
+                }
+                if !window_menu {
+                    if dirty {
+                        overlay::publish(Some(v.native()));
+                    }
+                    if overlay::visible(now) {
+                        fallback.hide();
+                    } else if now.saturating_sub(opened) > 220 {
+                        fallback.draw(window, v, now, dirty);
+                    }
                 }
             }
         }
@@ -513,6 +538,14 @@ mod tests {
         for ini in ["debug=1", "Debug = ON # diagnostics", "debug=true", "debug=yes"] {
             assert!(Prefs::parse(ini).debug);
         }
+    }
+    #[test]
+    fn menu_renderer_defaults_and_overrides() {
+        for ini in [PREFS, "", "menu_renderer=unknown"] {
+            assert_eq!(Prefs::parse(ini).window_menu, None);
+        }
+        assert_eq!(Prefs::parse("menu_renderer=desktop").window_menu, Some(true));
+        assert_eq!(Prefs::parse("menu_renderer = Game # fullscreen").window_menu, Some(false));
     }
     #[test]
     fn config_accepts_previous_and_current_versions() {
@@ -610,6 +643,31 @@ mod tests {
             );
         }
         assert!(!overlay::open());
+        // VODKA keeps editor input ownership even when the game reports a
+        // recent (but obscured) movie frame. Closing must resume reload gating.
+        overlay::set_vodka(true);
+        overlay::presented(win::now_ms());
+        let mut frames = [(true, 36, false), (true, 0, true), (true, RIGHT, true),
+                          (false, 0, true), (true, 0, false)].into_iter();
+        unsafe {
+            session(
+                Settings { root: settings.root.clone(), ini: settings.ini.clone(), prefs: settings.prefs },
+                || {
+                    let (focused, k, is_open) = frames.next()?;
+                    assert_eq!(overlay::open(), is_open);
+                    assert!(overlay::picture().is_none());
+                    if is_open {
+                        assert_eq!(overlay::wait_at(win::now_ms(), false), overlay::Wait::Editor);
+                    }
+                    key.set(k);
+                    Some(focused.then_some(0))
+                },
+                |vk| key.get() == vk,
+                |_| {},
+            );
+        }
+        assert!(!overlay::open());
+        overlay::set_vodka(false);
         phone_up_during_popup(&mut settings);
         key_pressure_settings(&mut settings);
         fs::write(dir.join("truekeys.ini"), DEFAULT).unwrap();

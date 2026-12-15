@@ -1,6 +1,6 @@
 # TKC — TrueKeys Controls for Larp
 
-**Windows x64 · v0.3.8 · GPL-3.0-only**
+**Windows x64 · GPL-3.0-only**
 
 TrueKeys Controls (TKC) for Larp and VODKA. A standalone keyboard and mouse controls mod featuring in-game key remapping, accurate keyboard prompts, adjustable mouse sensitivity, progressive keyboard steering and trigger pressure controls. Powered by TrueKeys.
 
@@ -30,7 +30,7 @@ Larp keeps its in-game menu. Existing settings work without edits. To override t
 
 ## Install or update
 
-1. Close Larp and download `tkc-controls-0.3.8-dropin-windows.zip` from **Releases**.
+1. Close the game and download the Windows ZIP ending in `-dropin-windows.zip` from the [latest release](https://github.com/d4n1ch/TKC-TrueKeys-Controls/releases/latest).
 2. Extract it into the folder containing `series-s.cmd` and `series-x.cmd`. Allow it to replace the previous TKC files.
 3. Launch Larp as usual. Focus the game window and press <kbd>Home</kbd> or your custom menu key.
 
@@ -72,7 +72,7 @@ The menu leaves gameplay running. Choose a quiet spot before editing.
 Select a binding, press **Enter**, then press the new key or mouse button. TKC saves it immediately. Close the menu to let the change apply. If a prompt is already open, finish it with the previous key. TKC waits for active input hints to clear before reloading. Existing prompts may keep their old label until the game redraws them.
 
 > [!WARNING]
-> Live rebinding of native actions is experimental. A crash was reported when changing Phone to ↑ with a popup open. Since 0.3.3, TKC defers reloads and guards popup reads. The original crash still needs in-game verification. For the safest way to edit `[native]` bindings, close Larp first and edit `bin/truekeys.ini`.
+> Live rebinding of native actions is experimental. A crash was reported when changing Phone to ↑ with a popup open. TKC defers reloads and guards popup reads. The original crash still needs in-game verification. For the safest way to edit `[native]` bindings, close Larp first and edit `bin/truekeys.ini`.
 
 ### Adjust mouse sensitivity
 

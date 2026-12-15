@@ -1,0 +1,7 @@
+/target
+/out
+*.tmp
+__pycache__/
+/installer/target
+/tests-early.txt
+/input_icons_truekeys.gfx

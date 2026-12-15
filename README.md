@@ -1,6 +1,6 @@
 # TKC — TrueKeys Controls for Larp
 
-**Windows x64 · v0.3.5 · GPL-3.0-only**
+**Windows x64 · v0.3.6 · GPL-3.0-only**
 
 TKC brings [FiveNine’s TrueKeys](https://github.com/FiveNine/truekeys) to Larp as a drop-in mod. Press <kbd>Home</kbd> to browse key bindings, remap an action or adjust mouse sensitivity. Supported game prompts show the keys you’ve assigned.
 
@@ -22,7 +22,7 @@ prompted. Restore that keyboard setting when removing TKC.
 
 ## Install or update
 
-1. Close Larp and download `tkc-controls-0.3.5-dropin-windows.zip` from **Releases**.
+1. Close Larp and download `tkc-controls-0.3.6-dropin-windows.zip` from **Releases**.
 2. Extract it into the folder containing `series-s.cmd` and `series-x.cmd`. Allow it to replace the previous TKC files.
 3. Launch Larp as usual. Focus the game window and press <kbd>Home</kbd> or your custom menu key.
 
@@ -74,6 +74,16 @@ Choose **Mouse** and select Look, Aim, Vehicle, Vertical or Radial Wheel. Press 
 
 *These images are rendered offline from TKC’s menu drawing commands using default bindings. The slider preview shows an example adjustment.*
 
+### Reset to defaults
+
+Choose **System → Reset to defaults** and press **Enter**. The first choice is **Cancel**. Press **→** to select **Reset**, then **Enter** to confirm. **Esc** cancels.
+
+This restores all bindings, mouse settings and other options in `truekeys.ini`. The menu key, startup mode, logging and automatic host detection stay in place. Close the menu and let active prompts clear for the changes to apply.
+
+![System reset confirmation with Cancel selected](docs/images/reset.png)
+
+TKC keeps one backup alongside the active INI. Each reset that changes settings replaces `truekeys.ini.tkc-backup`. To undo the last reset, close the game and copy that backup over `truekeys.ini`.
+
 ## Settings and removal
 
 TKC creates missing configuration files on first launch.
@@ -81,7 +91,7 @@ TKC creates missing configuration files on first launch.
 | File | Purpose |
 | --- | --- |
 | `tkc.ini` | Menu key, startup mode and debug logging |
-| `bin/truekeys.ini` | Bindings, mouse settings and trigger pressure |
+| `bin/truekeys.ini` (Larp) or `truekeys.ini` (VODKA) | Bindings, mouse settings and trigger pressure |
 | `logs/tkc.log` | Startup, menu, reload and popup diagnostics |
 
 Choose **Default**, **Classic** or **Left Handed** in the game. TKC shares one configuration across schemes. Available actions depend on the selected scheme.

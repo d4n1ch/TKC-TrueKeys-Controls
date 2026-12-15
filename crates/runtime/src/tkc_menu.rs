@@ -2,7 +2,7 @@
 use crate::{
     config::{key_code, key_name},
     tkc_fallback::Fallback,
-    tkc_panel::{set_value, Editor, Focus, SYSTEM, VISIBLE},
+    tkc_panel::{set_value, Editor, Focus, RESET_ROW, SYSTEM, VISIBLE},
     tkc_standalone::Sleep,
     tkc_title as title,
 };
@@ -57,13 +57,20 @@ fn ensure(path: &WidePath, defaults: &str) {
         ));
     }
 }
-fn save(path: &WidePath, old: &str, new: &str) -> Result<(), &'static str> {
-    if new.len() > LIMIT || old.is_empty() {
+fn check_current(path: &WidePath, old: &str) -> Result<(), &'static str> {
+    if old.is_empty() {
         return Err("FILE UNAVAILABLE");
     }
     if read(path).as_deref() != Some(old) {
         return Err("FILE CHANGED / REOPEN MENU");
     }
+    Ok(())
+}
+fn save(path: &WidePath, old: &str, new: &str) -> Result<(), &'static str> {
+    if new.len() > LIMIT {
+        return Err("FILE TOO LARGE");
+    }
+    check_current(path, old)?;
     if new == old {
         return Ok(());
     }
@@ -159,7 +166,36 @@ impl Settings {
         Ok(())
     }
     fn input(&mut self, e: &mut Editor, k: u16, shift: bool) -> Result<(), &'static str> {
+        let resetting = matches!(e.focus, Focus::Reset { .. });
         let changed = match e.focus {
+            Focus::Reset { confirm } => match k {
+                LEFT | RIGHT => {
+                    e.focus = Focus::Reset { confirm: k == RIGHT };
+                    return Ok(());
+                }
+                ESC | ENTER => {
+                    e.focus = Focus::Settings;
+                    if k == ESC || !confirm {
+                        e.status = "RESET CANCELLED".into();
+                        return Ok(());
+                    }
+                    // Re-check the snapshot before touching even the rolling backup.
+                    check_current(&self.ini, &e.ini)?;
+                    let defaults = control_defaults(overlay::vodka());
+                    if defaults == e.ini {
+                        e.status = "ALREADY AT DEFAULTS".into();
+                        return Ok(());
+                    }
+                    let backup = self.ini.with_suffix(".tkc-backup");
+                    if !sys::replace_file(&backup, e.ini.as_bytes())
+                        || read(&backup).as_deref() != Some(&e.ini)
+                    {
+                        return Err("BACKUP FAILED / RESET CANCELLED");
+                    }
+                    defaults
+                }
+                _ => return Ok(()),
+            },
             Focus::Capture => {
                 e.focus = Focus::Settings;
                 if k == ESC {
@@ -215,6 +251,10 @@ impl Settings {
                     (Focus::Settings, ENTER) if e.page == SYSTEM && e.index == 0 => {
                         return self.update(e, "enabled", if e.enabled { "off" } else { "on" });
                     }
+                    (Focus::Settings, ENTER) if e.page == SYSTEM && e.index == RESET_ROW => {
+                        check_current(&self.ini, &e.ini)?;
+                        e.focus = Focus::Reset { confirm: false };
+                    }
                     (Focus::Settings, ENTER) if e.count() > 0 => e.focus = Focus::Capture,
                     _ => {}
                 }
@@ -231,6 +271,10 @@ impl Settings {
             log::line(format_args!("TKC settings saved and queued until editor and active hints clear"));
         }
         e.accept(changed);
+        if resetting {
+            e.status = "DEFAULTS RESTORED / BACKUP SAVED".into();
+            log::line(format_args!("TKC reset controls to defaults, previous settings backed up"));
+        }
         Ok(())
     }
 }
@@ -278,11 +322,15 @@ impl Keyboard {
         }
     }
 }
+fn control_defaults(vodka: bool) -> String {
+    set_value(DEFAULT, "options", "vodka", if vodka { "on" } else { "off" })
+}
+
 pub fn prepare_controls(vodka: bool) {
     let path = WidePath::join(&[&sys::exe_dir()], "truekeys.ini");
     let mode = if vodka { "on" } else { "off" };
     if sys::file_attributes(&path).is_none() {
-        ensure(&path, &set_value(DEFAULT, "options", "vodka", mode));
+        ensure(&path, &control_defaults(vodka));
         return;
     }
     let Some(old) = read(&path) else {
@@ -380,6 +428,7 @@ unsafe fn session(
                     NAV.into_iter().find(|k| {
                         let repeat = match e.focus {
                             Focus::Slider(_) => matches!(*k, LEFT | RIGHT),
+                            Focus::Reset { .. } => false,
                             _ => matches!(*k, UP | DOWN),
                         };
                         keyboard.sample(*k, down(*k), now, repeat)
@@ -489,7 +538,7 @@ mod tests {
         let dir = env::current_dir()
             .unwrap()
             .join("../../target")
-            .join(format!("test-editor-{}", std::process::id()));
+            .join(format!("test-editor-{}-{}", std::process::id(), win::now_ms()));
         fs::create_dir_all(&dir).unwrap();
         let path = |p: &str| {
             WidePath::from_units(&dir.join(p).as_os_str().encode_wide().collect::<Vec<_>>())
@@ -635,6 +684,8 @@ mod tests {
         }
         assert!(settings.input(&mut e, ENTER, false).is_err());
         assert_eq!(read(&settings.ini).unwrap(), "externally changed");
+        // Share the single Windows API and overlay test session.
+        reset_controls(&mut settings, &dir);
         #[cfg(all(target_env = "msvc", windows))]
         unsafe {
             // Confirm real exception logging into the isolated session file.
@@ -647,6 +698,66 @@ mod tests {
         assert!(lines.contains("TKC reload deferred: Editor"));
         #[cfg(all(target_env = "msvc", windows))]
         assert!(lines.contains("exception=0xc0000005"));
+    }
+
+    #[test]
+    fn defaults_use_the_detected_host() {
+        for vodka in [true, false] {
+            let (cfg, notes) = crate::config::Config::parse(&control_defaults(vodka));
+            assert!(notes.is_empty());
+            assert_eq!(cfg.vodka, vodka);
+            assert_eq!(cfg.mouse.sensitivity, 1.0);
+        }
+    }
+
+    fn reset_controls(settings: &mut Settings, dir: &std::path::Path) {
+        use std::fs;
+        let prefs = read(&settings.root).unwrap();
+        let backup = dir.join("truekeys.ini.tkc-backup");
+        let ini = dir.join("truekeys.ini");
+        let mut press = |e: &mut Editor, keys: &[u16]| -> Result<(), &'static str> {
+            for &key in keys {
+                settings.input(e, key, false)?;
+            }
+            Ok(())
+        };
+        let custom = DEFAULT.replace("G = VEH_HORN", "J = VEH_HORN")
+            .replace("aim_sensitivity = 0.7", "aim_sensitivity = 2.5");
+        fs::write(&ini, &custom).unwrap();
+        let mut e = Editor::new(custom.clone(), false, 45);
+        press(&mut e, &[UP, RIGHT, DOWN, DOWN, ENTER]).unwrap();
+        assert_eq!((e.page, e.index, e.focus), (SYSTEM, RESET_ROW, Focus::Reset { confirm: false }));
+        press(&mut e, &[ENTER, ENTER, RIGHT, ESC, ENTER, RIGHT, LEFT, ENTER]).unwrap();
+        assert_eq!(e.focus, Focus::Settings);
+        assert_eq!(fs::read_to_string(&ini).unwrap(), custom);
+        assert!(!backup.exists());
+        press(&mut e, &[ENTER, RIGHT]).unwrap();
+        fs::write(&ini, "another editor").unwrap();
+        assert!(press(&mut e, &[ENTER]).is_err());
+        assert_eq!(fs::read_to_string(&ini).unwrap(), "another editor");
+        assert!(!backup.exists());
+        fs::write(&ini, &custom).unwrap();
+        fs::create_dir(&backup).unwrap();
+        assert_eq!(press(&mut e, &[ENTER, RIGHT, ENTER]), Err("BACKUP FAILED / RESET CANCELLED"));
+        assert_eq!(fs::read_to_string(&ini).unwrap(), custom);
+        fs::remove_dir(&backup).unwrap();
+
+        for vodka in [true, false] {
+            overlay::set_vodka(vodka);
+            let before = e.ini.clone();
+            press(&mut e, &[ENTER, RIGHT, ENTER]).unwrap();
+            assert_eq!(e.focus, Focus::Settings);
+            assert_eq!(e.ini, control_defaults(vodka));
+            assert!(e.ini.contains("G = VEH_HORN"));
+            assert!(e.ini.contains("aim_sensitivity = 0.7"));
+            assert_eq!(fs::read_to_string(&ini).unwrap(), e.ini);
+            assert_eq!(fs::read_to_string(&backup).unwrap(), before);
+            assert_eq!((e.enabled, e.toggle), (false, 45));
+            press(&mut e, &[ENTER, RIGHT, ENTER]).unwrap();
+            assert_eq!(e.status, "ALREADY AT DEFAULTS");
+            assert_eq!(fs::read_to_string(&backup).unwrap(), before);
+        }
+        assert_eq!(read(&settings.root).unwrap(), prefs);
     }
 
     fn phone_up_during_popup(settings: &mut Settings) {

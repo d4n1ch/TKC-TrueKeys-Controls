@@ -56,7 +56,7 @@ fn main() {
         return;
     }
     let text = wait(&log, "listener ready");
-    assert!(text.contains("TKC 0.3.5") && text.contains("functions found"));
+    assert!(text.contains("TKC 0.3.6") && text.contains("functions found"));
     assert!(root.join("bin/truekeys.ini").is_file());
     assert!(root.join("tkc.ini").is_file());
     assert!(!root.join("bin/logs/tkc.log").exists());

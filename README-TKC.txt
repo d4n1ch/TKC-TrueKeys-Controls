@@ -1,4 +1,4 @@
-TKC TrueKeys Controls 0.3.5
+TKC TrueKeys Controls 0.3.6
 Windows x64 / Larp and VODKA native mod
 
 For VODKA, extract the ZIP beside vodka.exe and enable native mods in the
@@ -40,6 +40,17 @@ A scrollbar appears only when there are more than nine rows.
     Page Up / Page Down  Move nine rows in settings
     Enter                Edit the selected row or toggle the startup mode
     Esc                  Cancel an edit, go back or close from categories
+
+Reset to defaults
+Select System, press Right, choose Reset to defaults and press Enter.
+Cancel is selected first. Press Right then Enter to restore all bindings,
+mouse settings and other truekeys.ini options. Esc cancels. Close the menu
+and let active prompts clear to apply the reset. The menu key, startup
+mode, debug setting and automatic host selection stay in place.
+
+TKC saves the previous file as truekeys.ini.tkc-backup beside truekeys.ini.
+Each reset that changes settings replaces that backup. To undo the reset,
+close the game and copy the backup over truekeys.ini.
 
 On a mouse slider, press Enter to start editing. The row turns gold.
 Left / Right now adjust the value by 5 percentage points. Hold Shift to
@@ -116,4 +127,4 @@ the settings. No changes to Larp controls.ini are required.
 Source and licensing
 Based on FiveNine TrueKeys 0.4.4. TKC standalone changes are distributed under
 GPL-3.0-only. Matching source, tests and build instructions accompany this
-release in tkc-controls-0.3.5-source.zip. The notices and license follow.
+release in tkc-controls-0.3.6-source.zip. The notices and license follow.

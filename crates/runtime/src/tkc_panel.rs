@@ -23,6 +23,7 @@ pub const PAGES: [&str; 13] = [
     "SYSTEM",
 ];
 pub const SYSTEM: usize = PAGES.len() - 1;
+pub const RESET_ROW: usize = 2;
 const MOUSE: [(&str, &str); 5] = [
     ("sensitivity", "LOOK"),
     ("aim_sensitivity", "AIM"),
@@ -353,6 +354,7 @@ pub enum Focus {
     Settings,
     Slider(u16),
     Capture,
+    Reset { confirm: bool },
 }
 
 pub struct Editor {
@@ -405,7 +407,7 @@ impl Editor {
     pub fn count(&self) -> usize {
         match self.page {
             0 => MOUSE.len(),
-            SYSTEM => 2,
+            SYSTEM => RESET_ROW + 1,
             _ => self.items().count(),
         }
     }
@@ -490,10 +492,10 @@ impl Editor {
         v.rect(0, 0, W, H, NAVY);
         v.rect(0, 0, W, 6, MINT);
         v.text(38, 67, 39, 480, WHITE, "TRUEKEYS");
-        v.text(310, 66, 19, 200, MINT, "TKC / 0.3.5");
+        v.text(310, 66, 19, 200, MINT, "TKC / 0.3.6");
         v.text(751, 63, 20, 365, MINT, runtime);
         let left = self.focus == Focus::Categories;
-        let editing = matches!(self.focus, Focus::Slider(_) | Focus::Capture);
+        let editing = matches!(self.focus, Focus::Slider(_) | Focus::Capture | Focus::Reset { .. });
         let accent = if editing { GOLD } else { MINT };
         v.frame(14, 282, left);
         v.frame(308, 838, !left);
@@ -548,7 +550,9 @@ impl Editor {
                 v.rect(353 + x, y + 51, 11, 19, if sel { accent } else { WHITE });
                 (MOUSE[i].1.to_string(), format!("{level}%"))
             } else if self.page == SYSTEM {
-                if i == 0 {
+                if i == RESET_ROW {
+                    ("RESET TO DEFAULTS".into(), "REVIEW".into())
+                } else if i == 0 {
                     (
                         "TRUEKEYS ON NEXT LAUNCH".into(),
                         if self.enabled { "ON" } else { "OFF" }.into(),
@@ -598,11 +602,24 @@ impl Editor {
                 else { "SENSITIVITY RANGE    5% - 1000%" },
             );
         }
-        if self.page == SYSTEM {
+        if let Focus::Reset { confirm } = self.focus {
+            v.rect(326, 370, 801, 314, 0x19242E);
+            v.text(355, 413, 23, 740, GOLD, "RESET ALL TRUEKEYS CONTROLS");
+            v.text(355, 464, 19, 740, WHITE, "REPLACES BINDINGS / MOUSE / TRUEKEYS OPTIONS");
+            v.text(355, 501, 19, 740, STATUS, "KEEPS MENU KEY / STARTUP MODE / DEBUG");
+            v.text(355, 538, 19, 740, STATUS, "BACKUP / TRUEKEYS.INI.TKC-BACKUP");
+            for (x, selected, title) in [(355, !confirm, "CANCEL"), (738, confirm, "RESET")] {
+                let colour = if confirm { GOLD } else { MINT };
+                v.rect(x, 579, 358, 66, if selected { colour } else { FRAME });
+                v.text(x + 131, 621, 22, 185, if selected { NAVY } else { WHITE }, title);
+            }
+        } else if self.page == SYSTEM {
             v.text(355, 380, 20, 720, STATUS, "CONTROL SCHEME FOLLOWS THE GAME");
             v.text(355, 425, 18, 720, STATUS, "DEFAULT / CLASSIC / LEFT HANDED");
         }
         let message = match self.focus {
+            Focus::Reset { confirm: false } => "RIGHT TO SELECT RESET",
+            Focus::Reset { confirm: true } => "ENTER TO RESTORE DEFAULTS",
             Focus::Capture if self.page == SYSTEM => "PRESS A NEW MENU KEY",
             Focus::Capture => "PRESS A KEY OR MOUSE BUTTON",
             Focus::Slider(_) => "ADJUSTING SENSITIVITY",
@@ -624,6 +641,9 @@ impl Editor {
             ],
             Focus::Slider(_) => [
                 ("LEFT / RIGHT", "ADJUST"), ("SHIFT", "25%"), ("ENTER", "SAVE"), ("ESC", "CANCEL"),
+            ],
+            Focus::Reset { .. } => [
+                ("LEFT / RIGHT", "SELECT"), ("ENTER", "CHOOSE"), ("ESC", "CANCEL"), ("", ""),
             ],
             Focus::Capture => [("ESC", "CANCEL"), ("", ""), ("", ""), ("", "")],
         };
@@ -802,6 +822,12 @@ mod tests {
         e.focus = Focus::Settings;
         e.shift(e.count() as i32);
         preview(&e, "Bottom");
+        e.section((SYSTEM - e.page) as i32);
+        e.shift(RESET_ROW as i32);
+        e.focus = Focus::Reset { confirm: false };
+        preview(&e, "Edit");
+        e.focus = Focus::Reset { confirm: true };
+        preview(&e, "Settings");
     }
 
     #[test]

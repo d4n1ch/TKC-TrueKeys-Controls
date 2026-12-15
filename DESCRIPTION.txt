@@ -1,0 +1,1 @@
+TrueKeys Controls for Larp (TKC) is a Windows mod for remapping keys, tuning mouse sensitivity and showing assigned keys in game prompts. Based on FiveNine’s TrueKeys.
